@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Convertidor de Notaciones</title>
+  <style>
+    :root {
+      --bg-light: #f4f4f4;
+      --bg-dark: #1e1e1e;
+      --text-light: #333;
+      --text-dark: #f4f4f4;
+      --accent: #4caf50;
+    }
+
+    body {
+      font-family: "Times New Roman", serif;
+      background-color: var(--bg-light);
+      color: var(--text-light);
+      transition: background-color 0.3s ease, color 0.3s ease;
+      padding: 2rem;
+      max-width: 700px;
+      margin: auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 1rem;
+      font-size: 2.2rem;
+    }
+
+    .toggle-container {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .toggle-container button {
+      background-color: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    input, select, button {
+      padding: 0.7rem;
+      font-size: 1rem;
+      margin-top: 1rem;
+      width: 100%;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      transition: box-shadow 0.3s ease;
+    }
+
+    input:focus, select:focus, button:hover {
+      box-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+      outline: none;
+    }
+
+    #resultado, #historial {
+      margin-top: 1rem;
+      background: white;
+      padding: 1rem;
+      border-radius: 5px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    body.dark {
+      background-color: var(--bg-dark);
+      color: var(--text-dark);
+    }
+
+    body.dark input, body.dark select, body.dark button {
+      background-color: #333;
+      color: white;
+      border: 1px solid #555;
+    }
+
+    body.dark #resultado, body.dark #historial {
+      background-color: #2c2c2c;
+      color: white;
+    }
+
+    #resultado.visible, #historial.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    ul {
+      padding-left: 1rem;
+    }
+
+    li {
+      margin-bottom: 0.5rem;
+    }
+
+    .spotify-player {
+      margin-top: 2rem;
+      text-align: center;
+    }
+
+    iframe {
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Convertidor de Notaciones</h1>
+
+  <div class="toggle-container">
+    <button onclick="toggleModo()">🌙/☀️ Modo Oscuro/Claro</button>
+    <button onclick="scrollToSpotify()">🎵 Ir a música</button>
+  </div>
+
+  <label for="tipo">Selecciona tipo de conversión:</label>
+  <select id="tipo">
+    <option value="postfija">Infija → Postfija</option>
+    <option value="prefija">Infija → Prefija</option>
+    <option value="infija">Mostrar Infija (sin conversión)</option>
+  </select>
+
+  <label for="expresion">Expresión infija:</label>
+  <input type="text" id="expresion" placeholder="Ej. (A+B)*(C-D)/E^F" />
+  <button onclick="convertir()">Convertir</button>
+
+  <div id="resultado"></div>
+  <div id="historial"></div>
+
+  <button onclick="borrarHistorial()" style="margin-top: 1rem;">🗑️ Borrar historial</button>
+
+  <div class="spotify-player" id="spotify">
+    <h2>🎶 Música de fondo para programar</h2>
+    <iframe src="https://open.spotify.com/embed/playlist/37i9dQZF1DX8Uebhn9wzrS?utm_source=generator"
+      width="100%" height="80" frameBorder="0"
+      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+  </div>
+
+  <script>
+    function toggleModo() {
+      document.body.classList.toggle("dark");
+    }
+
+    function scrollToSpotify() {
+      document.getElementById("spotify").scrollIntoView({ behavior: "smooth" });
+    }
+
+    class Pila {
+      constructor(max) {
+        this.items = [];
+        this.max = max;
+      }
+
+      pilaPone(elemento) {
+        if (this.items.length < this.max) {
+          this.items.push(elemento);
+        }
+      }
+
+      pilaQuita() {
+        return this.items.pop();
+      }
+
+      verTope() {
+        return this.items[this.items.length - 1];
+      }
+
+      pilaVacia() {
+        return this.items.length === 0;
+      }
+    }
+
+    class InfPostfija {
+      constructor(max) {
+        this.pila = new Pila(max);
+      }
+
+      prioridad(c) {
+        switch (c) {
+          case '+':
+          case '-': return 1;
+          case '*':
+          case '/': return 2;
+          case '^': return 3;
+          default: return 0;
+        }
+      }
+
+      esOperador(c) {
+        return ['+', '-', '*', '/', '^'].includes(c);
+      }
+
+      esOperando(c) {
+        return /[a-zA-Z0-9]/.test(c);
+      }
+
+      convertirAPostfija(EL) {
+        let EPOS = '';
+        for (let i = 0; i < EL.length; i++) {
+          let simbolo = EL[i];
+
+          if (this.esOperando(simbolo)) {
+            EPOS += simbolo;
+          } else if (simbolo === '(') {
+            this.pila.pilaPone(simbolo);
+          } else if (simbolo === ')') {
+            while (!this.pila.pilaVacia() && this.pila.verTope() !== '(') {
+              EPOS += this.pila.pilaQuita();
+            }
+            this.pila.pilaQuita();
+          } else if (this.esOperador(simbolo)) {
+            while (!this.pila.pilaVacia() && this.esOperador(this.pila.verTope()) &&
+                   this.prioridad(simbolo) <= this.prioridad(this.pila.verTope())) {
+              EPOS += this.pila.pilaQuita();
+            }
+            this.pila.pilaPone(simbolo);
+          }
+        }
+
+        while (!this.pila.pilaVacia()) {
+          EPOS += this.pila.pilaQuita();
+        }
+
+        return EPOS;
+      }
+
+      convertirAPrefija(EL) {
+        let invertida = EL.split('').reverse().map(c => {
+          if (c === '(') return ')';
+          if (c === ')') return '(';
+          return c;
+        }).join('');
+
+        let postfija = this.convertirAPostfija(invertida);
+        return postfija.split('').reverse().join('');
+      }
+    }
+
+    function convertir() {
+      const tipo = document.getElementById("tipo").value;
+      const entrada = document.getElementById("expresion").value.trim();
+      const convertidor = new InfPostfija(100);
+      let resultado = "";
+
+      if (!entrada) return;
+
+      if (tipo === "postfija") {
+        resultado = convertidor.convertirAPostfija(entrada);
+      } else if (tipo === "prefija") {
+        resultado = convertidor.convertirAPrefija(entrada);
+      } else {
+        resultado = entrada;
+      }
+
+      const resultadoDiv = document.getElementById("resultado");
+      resultadoDiv.innerHTML = `<strong>${tipo.charAt(0).toUpperCase() + tipo.slice(1)}:</strong> ${resultado}`;
+      resultadoDiv.classList.add("visible");
+
+      guardarHistorial(entrada, tipo, resultado);
+      mostrarHistorial();
+    }
+
+    function guardarHistorial(expresion, tipo, resultado) {
+      const historial = JSON.parse(localStorage.getItem("historialNotaciones") || "[]");
+      historial.unshift({ expresion, tipo, resultado });
+      localStorage.setItem("historialNotaciones", JSON.stringify(historial.slice(0, 10)));
+    }
+
+    function mostrarHistorial() {
+      const historial = JSON.parse(localStorage.getItem("historialNotaciones") || "[]");
+      const historialDiv = document.getElementById("historial");
+      if (historial.length === 0) {
+        historialDiv.innerHTML = "<em>No hay historial disponible.</em>";
+        return;
+      }
+
+            let html = "<strong>Historial de operaciones:</strong><ul>";
+      historial.forEach(item => {
+        html += `<li><em>${item.expresion}</em> → ${item.tipo}: <strong>${item.resultado}</strong></li>`;
+      });
+      html += "</ul>";
+      historialDiv.innerHTML = html;
+      historialDiv.classList.add("visible");
+    }
+
+    function borrarHistorial() {
+      localStorage.removeItem("historialNotaciones");
+      const historialDiv = document.getElementById("historial");
+      historialDiv.innerHTML = "<em>Historial borrado.</em>";
+      historialDiv.classList.add("visible");
+    }
+
+    mostrarHistorial();
+  </script>
+</body>
+</html>
